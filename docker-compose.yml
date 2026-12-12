@@ -1,0 +1,52 @@
+# =============================================================================
+# Local development setup
+# All configuration values are loaded from environment variables
+# =============================================================================
+
+services:
+  app:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    image: careguide-devops-app:${APP_VERSION:-1.0.0}
+    container_name: cg_devops_app
+    
+    # Port mapping - uses .env value or defaults to 8080
+    ports:
+      - "${APP_HOST_PORT:-8080}:8080"
+    
+    # Environment variables passed to the container
+    environment:
+      - APP_PORT=8080
+      - APP_ENV=${APP_ENV:-development}
+      - APP_VERSION=${APP_VERSION:-1.0.0}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    
+    # Auto-restart policy unless manually stopped
+    restart: unless-stopped
+    
+    # Resource limits to prevent resource starvation
+    deploy:
+      resources:
+        limits:
+          cpus: "${APP_CPU_LIMIT:-0.50}"
+          memory: ${APP_MEMORY_LIMIT:-256M}
+        reservations:
+          cpus: "${APP_CPU_RESERVATION:-0.25}"
+          memory: ${APP_MEMORY_RESERVATION:-128M}
+    
+    # Log rotation configuration
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+        compress: "true"
+    
+    # Health check configuration
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
