@@ -4,23 +4,23 @@
 # =============================================================================
 
 # ---------- Stage 1: Builder ----------
-# Dependencies install stage - slim python image with build tools
+# Install dependencies in an isolated stage
 FROM python:3.11.8-slim-bookworm AS builder
 
 WORKDIR /build
 
-# requirements.txt copy for (layer caching)
+# Copy only requirements first to leverage Docker layer caching
 COPY requirements.txt .
 
-# Dependencies install /install directory for final image copy
+# Install dependencies to a specific prefix
 RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 
 # ---------- Stage 2: Final Runtime Image ----------
-# Distroless image - minimal, secure, no shell
+# Use distroless image for minimal attack surface
 FROM gcr.io/distroless/python3-debian12
 
-# OCI Standard Labels
+# OCI Standard Labels for metadata
 LABEL org.opencontainers.image.title="CareGuide DevOps Assessment App"
 LABEL org.opencontainers.image.description="Flask microservice with observability"
 LABEL org.opencontainers.image.version="1.0.0"
@@ -29,22 +29,22 @@ LABEL org.opencontainers.image.source="https://github.com/SumonPaul18/careguide-
 
 WORKDIR /app
 
-# Builder stage from dependencies copy to final image
+# Copy installed dependencies from the builder stage
 COPY --from=builder /install /usr/local
 
-# Application code copy
+# Copy application source code
 COPY main.py .
 
-# Distroless- default non-root user explicitly set
+# Distroless images use a non-root user by default
 USER nonroot
 
 EXPOSE 8080
 
-# Health check - the container itself check 
+# Health check to verify application responsiveness
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
 
-# Production-grade command with gunicorn
+# Production-grade startup command using Gunicorn
 CMD ["-m", "gunicorn", \
      "--bind", "0.0.0.0:8080", \
      "--workers", "2", \
