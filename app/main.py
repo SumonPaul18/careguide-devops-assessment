@@ -19,7 +19,7 @@ from pythonjsonlogger import jsonlogger
 
 
 # ============================================================================
-# Configuration - সব environment variable থেকে, কোনো hardcoded value নেই
+# Configuration - Loaded from environment variables (12-Factor App)
 # ============================================================================
 APP_PORT = int(os.getenv("APP_PORT", "8080"))
 APP_ENV = os.getenv("APP_ENV", "development")
@@ -28,7 +28,7 @@ LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
 
 # ============================================================================
-# Logging Setup - JSON format-এ stdout-এ (Loki/ELK-এ পার্স করার জন্য)
+# Logging Setup - JSON format for easy parsing by Loki/ELK
 # ============================================================================
 def setup_logger():
     logger = logging.getLogger("careguide-app")
@@ -51,7 +51,7 @@ logger = setup_logger()
 
 
 # ============================================================================
-# Prometheus Metrics
+# Prometheus Metrics Definition
 # ============================================================================
 HTTP_REQUESTS = Counter(
     "http_requests_total",
@@ -74,20 +74,20 @@ HTTP_ERRORS = Counter(
 
 
 # ============================================================================
-# Flask App
+# Flask Application
 # ============================================================================
 app = Flask(__name__)
 
 
 @app.before_request
 def before_request():
-    """Request শুরু হওয়ার সময় record করি latency মাপার জন্য।"""
+    """Record start time to calculate request latency."""
     request.start_time = time.time()
 
 
 @app.after_request
 def after_request(response):
-    """Request শেষ হওয়ার পর metrics update করি।"""
+    """Update metrics after each request is processed."""
     latency = time.time() - request.start_time
     
     HTTP_REQUESTS.labels(
@@ -112,11 +112,11 @@ def after_request(response):
 
 
 # ============================================================================
-# Routes - Assessment task-এ চাওয়া ৩টি endpoint
+# Routes - Required endpoints for the assessment
 # ============================================================================
 @app.route("/")
 def home():
-    """Root endpoint - service info।"""
+    """Root endpoint - returns service information."""
     logger.info("Root endpoint accessed")
     return jsonify({
         "message": "Hello from DevOps Task!",
@@ -127,22 +127,22 @@ def home():
 
 @app.route("/health")
 def health():
-    """Kubernetes liveness/readiness probe এর জন্য।"""
+    """Health check endpoint for Kubernetes liveness/readiness probes."""
     return jsonify({"status": "healthy"}), 200
 
 
 @app.route("/metrics")
 def metrics():
-    """Prometheus scraping এর জন্য metrics expose করি।"""
-    # Explicitly create a Response object to avoid header parsing issues
+    """Expose Prometheus metrics for monitoring."""
     data = generate_latest()
     return Response(data, mimetype=CONTENT_TYPE_LATEST)
 
 
 # ============================================================================
-# Graceful Shutdown - SIGTERM handle করা (container stop হওয়ার সময়)
+# Graceful Shutdown Handler
 # ============================================================================
 def handle_sigterm(signum, frame):
+    """Handle SIGTERM signal for graceful container shutdown."""
     logger.warning("Received SIGTERM, shutting down gracefully")
     sys.exit(0)
 
