@@ -35,6 +35,9 @@ COPY --from=builder /install /usr/local
 # Copy application source code
 COPY main.py .
 
+# Set PYTHONPATH so distroless python can find packages in /usr/local
+ENV PYTHONPATH="/usr/local/lib/python3.11/site-packages:/usr/local/lib/python3.11/dist-packages"
+
 # Distroless images use a non-root user by default
 USER nonroot
 
