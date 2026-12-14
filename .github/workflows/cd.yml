@@ -6,45 +6,41 @@ on:
     branches: [main]
 
 env:
-  IMAGE_NAME: careguide-devops-assessment
-  IMAGE_TAG: latest
+  REGISTRY: ghcr.io
+  IMAGE_NAME: sumonpaul18/careguide-devops-assessment # Lowercase is mandatory for Docker
 
 jobs:
-  build-on-self-hosted:
-    name: Build Image on Self-Hosted Runner
-    runs-on: self-hosted
-    
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Build Docker image locally
-        run: |
-          docker build -t ${IMAGE_NAME}:${IMAGE_TAG} ./app
-          docker tag ${IMAGE_NAME}:${IMAGE_TAG} ${IMAGE_NAME}:${{ github.sha }}
-      
-      - name: Verify local image exists
-        run: docker images | grep ${IMAGE_NAME}
-
   deploy-to-k3s:
     name: Deploy to K3s
     runs-on: self-hosted
-    needs: [build-on-self-hosted]
     if: github.ref == 'refs/heads/main'
     
     steps:
       - uses: actions/checkout@v4
       
-      - name: Deploy to K3s using local image
+      - name: Ensure imagePullSecret exists
         run: |
-          IMAGE="${IMAGE_NAME}:${{ github.sha }}"
-          echo "Deploying local image: $IMAGE"
+          kubectl create secret docker-registry ghcr-secret \
+            --docker-server=${{ env.REGISTRY }} \
+            --docker-username=${{ secrets.GHCR_USERNAME }} \
+            --docker-password=${{ secrets.GHCR_TOKEN }} \
+            --docker-email=sumonpaul461@gmail.com \
+            -n careguide \
+            --dry-run=client -o yaml | kubectl apply -f -
+      
+      - name: Deploy to K3s
+        run: |
+          # Using lowercase image reference and SHA tag
+          IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}"
+          echo "Deploying image: $IMAGE"
           
           kubectl create namespace careguide --dry-run=client -o yaml | kubectl apply -f -
           
+          # Update deployment with new image
           kubectl set image deployment/careguide-app app=$IMAGE -n careguide --record
           
+          # Wait for rollout with timeout
           kubectl rollout status deployment/careguide-app -n careguide --timeout=120s
           
           echo "Deployment verification:"
           kubectl get pods -n careguide -o wide
-          kubectl describe pod -n careguide $(kubectl get pod -n careguide -l app=careguide-app -o jsonpath="{.items[0].metadata.name}") | grep -A5 "State:"
