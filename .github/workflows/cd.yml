@@ -1,3 +1,4 @@
+# .github/workflows/cd.yml
 name: CD Pipeline
 
 on:
@@ -6,7 +7,8 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+  # Username কে lowercase এ কনভার্ট করা হচ্ছে যাতে image name valid হয়
+  IMAGE_NAME: ${{ github.repository_owner }}/careguide-devops-assessment
 
 jobs:
   build-and-push:
@@ -50,7 +52,7 @@ jobs:
 
   deploy-to-k3s:
     name: Deploy to K3s
-    runs-on: self-hosted  # ← Key Change
+    runs-on: self-hosted
     needs: [build-and-push]
     if: github.ref == 'refs/heads/main'
     
@@ -69,7 +71,8 @@ jobs:
       
       - name: Deploy to K3s
         run: |
-          IMAGE="ghcr.io/${{ github.repository }}:${{ github.sha }}"
+          # Image name এখানেও lowercase থাকবে
+          IMAGE="ghcr.io/${{ env.IMAGE_NAME }}:${{ github.sha }}"
           echo "🚀 Deploying: $IMAGE"
           
           kubectl create namespace careguide --dry-run=client -o yaml | kubectl apply -f -
