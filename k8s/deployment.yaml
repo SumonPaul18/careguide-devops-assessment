@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: careguide-app
+  namespace: careguide
+  labels:
+    app: careguide-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: careguide-app
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: careguide-app
+    spec:
+      imagePullSecrets:        # ← এই অংশটি যোগ করুন
+      - name: ghcr-secret
+      containers:
+      - name: app
+        # ⚠️ প্রথমবার ম্যানুয়ালি deploy এর জন্য latest ট্যাগ ব্যবহার করছি
+        image: ghcr.io/sumonpaul18/careguide-devops-assessment:latest
+        ports:
+        - containerPort: 8080
+        env:
+        - name: APP_ENV
+          value: "production"
+        - name: LOG_LEVEL
+          value: "INFO"
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65532
+          runAsGroup: 65532
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+        volumeMounts:            # ← এই অংশটি যোগ করুন
+        - name: tmp-volume
+          mountPath: /tmp
+      volumes:                   # ← এই অংশটি যোগ করুন
+      - name: tmp-volume
+        emptyDir: {}
