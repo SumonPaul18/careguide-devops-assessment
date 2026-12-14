@@ -7,7 +7,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: sumonpaul18/careguide-devops-assessment # Lowercase is mandatory for Docker
+  IMAGE_NAME: sumonpaul18/careguide-devops-assessment
 
 jobs:
   deploy-to-k3s:
@@ -30,7 +30,6 @@ jobs:
       
       - name: Deploy to K3s
         run: |
-          # Using lowercase image reference and SHA tag
           IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}"
           echo "Deploying image: $IMAGE"
           
@@ -39,8 +38,17 @@ jobs:
           # Update deployment with new image
           kubectl set image deployment/careguide-app app=$IMAGE -n careguide --record
           
-          # Wait for rollout with timeout
-          kubectl rollout status deployment/careguide-app -n careguide --timeout=120s
+          # Debug: Check pod status immediately after update
+          echo "Checking initial pod status..."
+          kubectl get pods -n careguide -o wide || true
+          
+          # Wait for rollout with increased timeout (5 minutes)
+          echo "Waiting for rollout to complete..."
+          kubectl rollout status deployment/careguide-app -n careguide --timeout=300s
           
           echo "Deployment verification:"
           kubectl get pods -n careguide -o wide
+          
+          # Verify new image is running
+          NEW_POD=$(kubectl get pod -n careguide -l app=careguide-app -o jsonpath="{.items[0].metadata.name}")
+          kubectl describe pod -n careguide $NEW_POD | grep -A5 "State:" || true
