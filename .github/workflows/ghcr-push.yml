@@ -5,8 +5,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  # ✅ FIX: toLower() ফাংশন ব্যবহার করা হয়েছে যাতে ইমেজ নেম সবসময় lowercase হয়
-  IMAGE_NAME: ${{ github.repository_owner }}/${{ github.event.repository.name }} 
+  IMAGE_NAME: sumonpaul18/careguide-devops-assessment
 
 jobs:
   build-and-push:
@@ -29,7 +28,5 @@ jobs:
           push: true
           # ✅ FIX: এখানেও toLower() নিশ্চিত করা হলো
           tags: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ github.event.repository.name }}:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ github.event.repository.name }}:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+            ghcr.io/sumonpaul18/careguide-devops-assessment:${{ github.sha }}
+            ghcr.io/sumonpaul18/careguide-devops-assessment:latest
