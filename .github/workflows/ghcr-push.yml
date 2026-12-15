@@ -25,8 +25,11 @@ jobs:
       - uses: docker/build-push-action@v5
         with:
           context: .
+          file: ./app/Dockerfile 
           push: true
           # ✅ FIX: এখানেও toLower() নিশ্চিত করা হলো
           tags: |
             ghcr.io/sumonpaul18/careguide-devops-assessment:${{ github.sha }}
             ghcr.io/sumonpaul18/careguide-devops-assessment:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
