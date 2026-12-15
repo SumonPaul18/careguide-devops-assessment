@@ -13,5 +13,7 @@ jobs:
           echo "User: $(whoami)"
       - name: kubectl present?
         run: which kubectl && kubectl version --client
-      - name: Can I reach the cluster?
+      - name: Get the cluster Nodes
         run: kubectl get nodes
+      - name: Get All namespaces
+        run: kubectl get ns - A  
