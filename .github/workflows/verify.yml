@@ -1,0 +1,9 @@
+name: Verify Runner
+on: workflow_dispatch
+jobs:
+  ping:
+    runs-on: [self-hosted, k3s-laptop]   # আপনার label
+    steps:
+      - run: echo "Runner OK: $(hostname)"
+      - run: which kubectl && kubectl version --client
+      - run: kubectl get nodes   # ← এখানেই আসল সমস্যা ধরা পড়বে
