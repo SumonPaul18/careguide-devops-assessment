@@ -1,0 +1,66 @@
+# .github/workflows/deploy-k3s.yml
+name: Deploy to K3s (Simple)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # ম্যানুয়ালি রান করার জন্য
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: sumonpaul18/careguide-devops-assessment
+  NAMESPACE: careguide
+  APP_NAME: careguide-app
+  CONTAINER_NAME: app
+
+jobs:
+  deploy:
+    name: Simple Deploy
+    runs-on: [self-hosted, k3s-laptop]
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      # ধাপ ১: Namespace তৈরি করা (যদি না থাকে)
+      - name: Create Namespace
+        run: |
+          echo "📂 Ensuring namespace exists..."
+          kubectl create namespace ${{ env.NAMESPACE }} --dry-run=client -o yaml | kubectl apply -f -
+
+      # ধাপ ২: Image Pull Secret আপডেট করা
+      - name: Update GHCR Secret
+        run: |
+          echo "🔑 Updating image pull secret..."
+          kubectl create secret docker-registry ghcr-secret \
+            --docker-server=${{ env.REGISTRY }} \
+            --docker-username=${{ secrets.GHCR_USERNAME }} \
+            --docker-password=${{ secrets.GHCR_TOKEN }} \
+            --docker-email=sumonpaul461@gmail.com \
+            -n ${{ env.NAMESPACE }} \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      # ধাপ ৩: সব Manifest Apply করা (Deployment, Service, Ingress)
+      - name: Apply All Manifests
+        run: |
+          echo "🚀 Applying Kubernetes manifests..."
+          kubectl apply -f k8s/
+          
+      # ধাপ ৪: নতুন ইমেজ সেট করা (Optional - যদি আপনি SHA ট্যাগ ব্যবহার করেন)
+      - name: Set New Image Tag
+        run: |
+          NEW_IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}"
+          echo "🖼️ Setting image to: $NEW_IMAGE"
+          kubectl set image deployment/${{ env.APP_NAME }} \
+            ${{ env.CONTAINER_NAME }}=$NEW_IMAGE \
+            -n ${{ env.NAMESPACE }}
+
+      # ধাপ ৫: পডের স্ট্যাটাস চেক করা (Wait ছাড়াই)
+      - name: Check Pod Status
+        run: |
+          echo "⏳ Checking pod status immediately..."
+          kubectl get pods -n ${{ env.NAMESPACE }} -l app=careguide-app -o wide
+          
+          # শুধু ৩০ সেকেন্ড অপেক্ষা করবে, ৩০০ নয়
+          echo "⌛ Waiting 30s for pods to start..."
+          sleep 30
+          kubectl get pods -n ${{ env.NAMESPACE }} -l app=careguide-app -o wide
