@@ -16,4 +16,4 @@ jobs:
       - name: Get the cluster Nodes
         run: kubectl get nodes
       - name: Get All namespaces
-        run: kubectl get ns - A  
+        run: kubectl get ns -n A  
