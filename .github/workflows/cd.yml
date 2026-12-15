@@ -54,7 +54,7 @@ jobs:
             --docker-email=sumonpaul461@gmail.com \
             -n ${{ env.NAMESPACE }} \
             --dry-run=client -o yaml | kubectl apply -f -
-      - name: Apply manifests (CREATE deployment first time)
+      - name: Apply manifests (CREATE/UPDATE deployment with fixed YAML)   # ← CRITICAL ADDITION
         run: kubectl apply -f k8s/
       - name: Deploy to K3s
         run: |
