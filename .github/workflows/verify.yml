@@ -1,9 +1,17 @@
 name: Verify Runner
-on: workflow_dispatch
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
 jobs:
   ping:
-    runs-on: [self-hosted, k3s-laptop]   # আপনার label
+    runs-on: [self-hosted, k3s-laptop]
     steps:
-      - run: echo "Runner OK: $(hostname)"
-      - run: which kubectl && kubectl version --client
-      - run: kubectl get nodes   # ← এখানেই আসল সমস্যা ধরা পড়বে
+      - name: Who am I
+        run: |
+          echo "Hostname: $(hostname)"
+          echo "User: $(whoami)"
+      - name: kubectl present?
+        run: which kubectl && kubectl version --client
+      - name: Can I reach the cluster?
+        run: kubectl get nodes
