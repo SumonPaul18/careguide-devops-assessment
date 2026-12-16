@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2086,SC2154,SC2034
+# shellcheck disable=SC2034,SC2155
 # =============================================================================
 # Script: system_health.sh
 # Purpose: Production server health monitoring
@@ -11,15 +11,15 @@
 set -euo pipefail
 
 # =============================================================================
-# Default configuration (can be overridden via CLI flags)
+# Default configuration
 # =============================================================================
-DISK_THRESH=80
-CPU_THRESH=90
-MEM_THRESH=85
-LOG_FILE="health_log.txt"
-JSON_OUTPUT=false
-MAX_LOG_SIZE=5242880  # 5MB limit for log rotation
-KEEP_LOG_LINES=500
+DISK_THRESH="${DISK_THRESH:-80}"
+CPU_THRESH="${CPU_THRESH:-90}"
+MEM_THRESH="${MEM_THRESH:-85}"
+LOG_FILE="${LOG_FILE:-health_log.txt}"
+JSON_OUTPUT="${JSON_OUTPUT:-false}"
+MAX_LOG_SIZE="${MAX_LOG_SIZE:-5242880}"  # 5MB limit
+KEEP_LOG_LINES="${KEEP_LOG_LINES:-500}"
 
 # =============================================================================
 # Colors for terminal output
@@ -54,11 +54,6 @@ Exit codes:
     0   Healthy
     1   Warning (threshold exceeded)
     2   Critical
-
-Examples:
-    ./system_health.sh
-    ./system_health.sh --disk 70 --cpu 80 --mem 75
-    ./system_health.sh --json --disk 50
 HELP
 }
 
@@ -67,26 +62,13 @@ HELP
 # =============================================================================
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --disk)
-            [[ -z "${2:-}" ]] && { echo "Error: --disk requires value"; exit 2; }
-            DISK_THRESH="$2"; shift 2 ;;
-        --cpu)
-            [[ -z "${2:-}" ]] && { echo "Error: --cpu requires value"; exit 2; }
-            CPU_THRESH="$2"; shift 2 ;;
-        --mem)
-            [[ -z "${2:-}" ]] && { echo "Error: --mem requires value"; exit 2; }
-            MEM_THRESH="$2"; shift 2 ;;
-        --log)
-            [[ -z "${2:-}" ]] && { echo "Error: --log requires value"; exit 2; }
-            LOG_FILE="$2"; shift 2 ;;
-        --json)
-            JSON_OUTPUT=true; shift ;;
-        --help|-h)
-            show_help; exit 0 ;;
-        *)
-            echo -e "${RED}Error: Unknown option '$1'${NC}" >&2
-            show_help
-            exit 2 ;;
+        --disk) DISK_THRESH="$2"; shift 2 ;;
+        --cpu)  CPU_THRESH="$2"; shift 2 ;;
+        --mem)  MEM_THRESH="$2"; shift 2 ;;
+        --log)  LOG_FILE="$2"; shift 2 ;;
+        --json) JSON_OUTPUT="true"; shift ;;
+        --help|-h) show_help; exit 0 ;;
+        *) echo "Error: Unknown option '$1'" >&2; show_help; exit 2 ;;
     esac
 done
 
@@ -96,7 +78,7 @@ done
 validate_threshold() {
     local name="$1" value="$2"
     if ! [[ "$value" =~ ^[0-9]+$ ]] || [[ "$value" -lt 0 ]] || [[ "$value" -gt 100 ]]; then
-        echo -e "${RED}Error: $name must be integer 0-100${NC}" >&2
+        echo "Error: $name must be integer 0-100" >&2
         exit 2
     fi
 }
@@ -109,7 +91,7 @@ validate_threshold "MEM_THRESH" "$MEM_THRESH"
 # Collect metrics
 # =============================================================================
 TIMESTAMP="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-HOSTNAME="$(hostname)"
+HOSTNAME_VAL="$(hostname)"
 
 # CPU usage (1-second sample)
 CPU_IDLE=$(top -bn1 | grep "Cpu(s)" | awk '{print $8}' | cut -d. -f1)
@@ -127,21 +109,21 @@ read -r MEM_USED MEM_TOTAL MEM_USAGE < <(
 DISK_MAX=0
 while IFS= read -r line; do
     usage=$(echo "$line" | awk '{print $5}' | tr -d '%')
-    [[ "$usage" -gt "$DISK_MAX" ]] && DISK_MAX=$usage
+    [[ "$usage" =~ ^[0-9]+$ ]] && [[ "$usage" -gt "$DISK_MAX" ]] && DISK_MAX=$usage
 done < <(df -h --output=pcent -x tmpfs -x devtmpfs -x squashfs 2>/dev/null | tail -n +2)
 
 # Load average
 LOAD_AVG="$(awk '{print $1, $2, $3}' /proc/loadavg)"
 
 # Top 5 processes by memory consumption
-TOP_PROCS="$(ps -eo pid,user,%mem,%cpu,comm --sort=-%mem 2>/dev/null | head -n 6 | tail -n 5)"
+TOP_PROCS="$(ps -eo pid,user,%mem,%cpu,comm --sort=-%mem 2>/dev/null | head -n 6 | tail -n 5 || true)"
 
 # =============================================================================
 # Determine status and exit code
 # =============================================================================
 EXIT_CODE=0
 STATUS="healthy"
-WARNINGS=()
+declare -a WARNINGS=()
 
 if [[ "$DISK_MAX" -ge "$DISK_THRESH" ]]; then
     WARNINGS+=("Disk ${DISK_MAX}% >= ${DISK_THRESH}%")
@@ -169,8 +151,7 @@ fi
 # =============================================================================
 # Output results
 # =============================================================================
-if [[ "$JSON_OUTPUT" == true ]]; then
-    # Build JSON output manually to avoid jq dependency
+if [[ "$JSON_OUTPUT" == "true" ]]; then
     warnings_json="["
     for i in "${!WARNINGS[@]}"; do
         warnings_json+="\"${WARNINGS[$i]}\""
@@ -181,7 +162,7 @@ if [[ "$JSON_OUTPUT" == true ]]; then
     cat << JSON
 {
   "timestamp": "${TIMESTAMP}",
-  "hostname": "${HOSTNAME}",
+  "hostname": "${HOSTNAME_VAL}",
   "status": "${STATUS}",
   "exit_code": ${EXIT_CODE},
   "metrics": {
@@ -197,8 +178,7 @@ if [[ "$JSON_OUTPUT" == true ]]; then
 }
 JSON
 else
-    # Human-readable output
-    echo -e "${GREEN}[$TIMESTAMP]${NC} ${HOSTNAME} | Status: ${YELLOW}${STATUS^^}${NC}"
+    echo -e "${GREEN}[$TIMESTAMP]${NC} ${HOSTNAME_VAL} | Status: ${YELLOW}${STATUS^^}${NC}"
     echo "  CPU:    ${CPU_USAGE}% (threshold: ${CPU_THRESH}%)"
     echo "  Memory: ${MEM_USAGE}% (${MEM_USED}/${MEM_TOTAL} MB) (threshold: ${MEM_THRESH}%)"
     echo "  Disk:   ${DISK_MAX}% max (threshold: ${DISK_THRESH}%)"
@@ -215,19 +195,16 @@ else
 fi
 
 # =============================================================================
-# Log to file
+# Log to file & Rotation
 # =============================================================================
 {
-    if [[ "$JSON_OUTPUT" == true ]]; then
-        echo "{\"timestamp\":\"${TIMESTAMP}\",\"host\":\"${HOSTNAME}\",\"status\":\"${STATUS}\",\"cpu\":${CPU_USAGE},\"mem\":${MEM_USAGE},\"disk\":${DISK_MAX}}"
+    if [[ "$JSON_OUTPUT" == "true" ]]; then
+        echo "{\"timestamp\":\"${TIMESTAMP}\",\"host\":\"${HOSTNAME_VAL}\",\"status\":\"${STATUS}\",\"cpu\":${CPU_USAGE},\"mem\":${MEM_USAGE},\"disk\":${DISK_MAX}}"
     else
-        echo "[$TIMESTAMP] $HOSTNAME | $STATUS | CPU:${CPU_USAGE}% MEM:${MEM_USAGE}% DISK:${DISK_MAX}%"
+        echo "[$TIMESTAMP] $HOSTNAME_VAL | $STATUS | CPU:${CPU_USAGE}% MEM:${MEM_USAGE}% DISK:${DISK_MAX}%"
     fi
 } >> "$LOG_FILE" 2>/dev/null || true
 
-# =============================================================================
-# Log rotation to prevent disk fill-up
-# =============================================================================
 if [[ -f "$LOG_FILE" ]]; then
     log_size=$(stat -c%s "$LOG_FILE" 2>/dev/null || echo 0)
     if [[ "$log_size" -gt "$MAX_LOG_SIZE" ]]; then
