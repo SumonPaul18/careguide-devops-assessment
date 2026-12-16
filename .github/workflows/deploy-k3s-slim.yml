@@ -1,6 +1,6 @@
 # .github/workflows/deploy-k3s.yml
 name: Deploy to K3s (Simple)
-on:
+#on:
   push:
     branches: [main]
   workflow_dispatch: 
