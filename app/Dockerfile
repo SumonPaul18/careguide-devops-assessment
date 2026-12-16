@@ -5,9 +5,12 @@
 
 # ---------- Stage 1: Builder ----------
 # Install dependencies in an isolated stage
-FROM python:3.11.8-slim-bookworm AS builder
+FROM python:3.11.9-slim-bookworm AS builder
 
 WORKDIR /build
+
+# ✅ Add this line to update OS packages and install security fixes
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
 # Copy only requirements first to leverage Docker layer caching
 COPY requirements.txt .
@@ -18,8 +21,7 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 # ---------- Stage 2: Final Runtime Image ----------
 # Use distroless image for minimal attack surface
-FROM gcr.io/distroless/python3-debian12
-
+FROM gcr.io/distroless/python3-debian12@sha256:2fdb05402a2cf21cf78fdb3ba4c5db167241e9e498140f5bf689d7efb773731f
 # OCI Standard Labels for metadata
 LABEL org.opencontainers.image.title="CareGuide DevOps Assessment App"
 LABEL org.opencontainers.image.description="Flask microservice with observability"
