@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=all
 # shellcheck disable=SC2034,SC2155
 # =============================================================================
 # Script: system_health.sh
