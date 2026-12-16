@@ -1,5 +1,5 @@
 name: CD Pipeline
-on:
+#on:
   push:
     branches: [main]
 
@@ -27,7 +27,6 @@ jobs:
           context: ./app
           file: ./app/Dockerfile 
           push: true
-          # ✅ FIX: এখানেও toLower() নিশ্চিত করা হলো
           tags: |
             ghcr.io/sumonpaul18/careguide-devops-assessment:${{ github.sha }}
             ghcr.io/sumonpaul18/careguide-devops-assessment:latest
