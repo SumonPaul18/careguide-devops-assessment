@@ -5,9 +5,12 @@
 
 # ---------- Stage 1: Builder ----------
 # Install dependencies in an isolated stage
-FROM python:3.11.8-slim-bookworm AS builder
+FROM python:3.11.9-slim-bookworm AS builder
 
 WORKDIR /build
+
+# ✅ Add this line to update OS packages and install security fixes
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
 # Copy only requirements first to leverage Docker layer caching
 COPY requirements.txt .
